@@ -481,3 +481,119 @@ test('re-renders page when parent container width changes', async () => {
     HTMLCanvasElement.prototype.getContext = originalGetContext
   }
 })
+
+const mountTextractPage = async ({
+  pageRotate,
+  rotation,
+}: {
+  pageRotate: number
+  rotation: number
+}) => {
+  const parentRoot = document.createElement('div')
+  Object.defineProperty(parentRoot, 'clientWidth', {
+    configurable: true,
+    get: () => 300,
+  })
+
+  // A scan stored sideways (or upside down) whose `/Rotate` entry turns it
+  // upright: the stored size is landscape when the entry is 90 or 270.
+  const isSideways = pageRotate % 180 !== 0
+  const getPage = vi.fn(async () => ({
+    view: isSideways ? [0, 0, 800, 600] : [0, 0, 600, 800],
+    rotate: pageRotate,
+    getViewport: ({ scale }: { scale: number; rotation: number }) => ({
+      scale,
+      clone: ({ scale: nextScale }: { scale?: number }) => ({
+        width: 600 * (nextScale ?? scale),
+        height: 800 * (nextScale ?? scale),
+        scale: nextScale ?? scale,
+      }),
+      width: 600 * scale,
+      height: 800 * scale,
+    }),
+    getAnnotations: async () => [],
+    getTextContent: vi.fn(async () => ({})),
+    render: () => ({
+      promise: Promise.resolve(),
+      cancel: () => {},
+    }),
+    cleanup: () => {},
+  }))
+  const doc = { getPage } as unknown as PDFDocumentProxy
+
+  const wrapper = mount(PdfPage, {
+    props: {
+      id: 'ID-1',
+      pageNum: 1,
+      doc,
+      scale: 1,
+      rotation,
+      annotationLayer: false,
+      formLayer: false,
+      textLayer: true,
+      textractBlocks: {
+        textract_blocks: [
+          {
+            BlockType: 'LINE',
+            Page: 1,
+            Text: 'ROTATED_SCAN_LINE',
+            Geometry: {
+              BoundingBox: { Left: 0.1, Top: 0.2, Width: 0.3, Height: 0.05 },
+            },
+          },
+        ],
+      },
+      imageResourcesPath: '',
+      pagesToRender: [1],
+      parentRoot,
+    },
+    global: {
+      provide: {
+        linkService: {},
+      },
+    },
+  })
+  await flushPromises()
+
+  const span = wrapper.find('.textLayer span').element as HTMLElement
+  return {
+    left: parseFloat(span.style.left),
+    top: parseFloat(span.style.top),
+    width: parseFloat(span.style.width),
+    height: parseFloat(span.style.height),
+  }
+}
+
+// Textract boxes describe the page as displayed, after its own `/Rotate`
+// entry, so that entry must not rotate them again.
+test.each([
+  // page /Rotate, viewer rotation, expected [left, top, width, height] in %
+  [0, 0, [10, 20, 30, 5]],
+  [90, 0, [10, 20, 30, 5]],
+  [180, 0, [10, 20, 30, 5]],
+  [270, 0, [10, 20, 30, 5]],
+  [0, 90, [75, 10, 5, 30]],
+  [270, 90, [75, 10, 5, 30]],
+  [90, 180, [60, 75, 30, 5]],
+  [180, 270, [20, 60, 5, 30]],
+])(
+  'places Textract boxes on a page with /Rotate %i shown at rotation %i',
+  async (pageRotate, rotation, box) => {
+    const originalGetContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = () => create2dCtx()
+
+    try {
+      const { left, top, width, height } = await mountTextractPage({
+        pageRotate,
+        rotation,
+      })
+      const [expectedLeft, expectedTop, expectedWidth, expectedHeight] = box
+      expect(left).toBeCloseTo(expectedLeft)
+      expect(top).toBeCloseTo(expectedTop)
+      expect(width).toBeCloseTo(expectedWidth)
+      expect(height).toBeCloseTo(expectedHeight)
+    } finally {
+      HTMLCanvasElement.prototype.getContext = originalGetContext
+    }
+  }
+)

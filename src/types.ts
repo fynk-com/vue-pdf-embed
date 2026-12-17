@@ -8,7 +8,8 @@ export type PasswordRequestParams = {
 }
 
 export interface TextractBoundingBox {
-  // Normalized 0..1
+  // Normalized 0..1, top-left origin, on the page as displayed (after its
+  // `/Rotate` entry), which is how Textract reports them.
   Left: number
   Top: number
   Width: number

@@ -72,7 +72,7 @@ const pdfSource = '<PDF_URL>'
 | textractBlocks     | `object`                                       |                                                         | optional AWS Textract blocks response to render an external text layer (overrides PDF.js)  |
 | width              | `number`                                       | natural numbers                                         | desired page width in pixels                                                               |
 
-**Note:** When `textractBlocks` is provided and `textLayer` is enabled, the component renders the text overlay from Textract `LINE` blocks (matching the current page) instead of using PDF.js `getTextContent()`. Bounding boxes are expected to be normalized \(0..1\) with a top-left origin (Textract default).
+**Note:** When `textractBlocks` is provided and `textLayer` is enabled, the component renders the text overlay from Textract `LINE` blocks (matching the current page) instead of using PDF.js `getTextContent()`. Bounding boxes are expected to be normalized \(0..1\) with a top-left origin, measured on the page as displayed after its own `/Rotate` entry (Textract default). Only the `rotation` prop is applied to them.
 
 ### Events
 

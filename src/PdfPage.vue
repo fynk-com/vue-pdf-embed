@@ -340,16 +340,18 @@ const mapTextractBBoxForRotation = (
   }
 }
 
+// Textract measures its boxes on the page as displayed, after the page's own
+// `/Rotate` entry, so only the viewer's `rotation` prop is applied to them.
 const renderTextractTextLayer = ({
   container,
   textractBlocks,
   pageNum,
-  rotation,
+  viewerRotation,
 }: {
   container: HTMLElement
   textractBlocks: TextractBlocksApiResponse
   pageNum: number
-  rotation: number
+  viewerRotation: number
 }) => {
   emptyElement(container)
 
@@ -372,7 +374,7 @@ const renderTextractTextLayer = ({
     const bbox = block?.Geometry?.BoundingBox
     if (!text || !bbox) continue
 
-    const mapped = mapTextractBBoxForRotation(bbox, rotation)
+    const mapped = mapTextractBBoxForRotation(bbox, viewerRotation)
 
     const targetWidthPx = containerWidthPx * mapped.Width
     const targetHeightPx = containerHeightPx * mapped.Height
@@ -468,7 +470,7 @@ const renderTextLayerOnly = async () => {
       container: textLayerDiv,
       textractBlocks: props.textractBlocks,
       pageNum: props.pageNum,
-      rotation: pageRotation,
+      viewerRotation: props.rotation,
     })
     return
   }
@@ -601,7 +603,7 @@ const renderPage = async () => {
           container: textLayerDiv,
           textractBlocks: props.textractBlocks,
           pageNum: props.pageNum,
-          rotation: pageRotation,
+          viewerRotation: props.rotation,
         })
       } else {
         const textLayerViewport = viewport.clone({ dontFlip: true })
